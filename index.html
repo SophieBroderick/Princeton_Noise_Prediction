@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How loud is Princeton? A noise map</title>
+<meta name="description" content="Predicted street noise around Princeton, NJ from a one-feature Traffic-Index model and Ridge models, with 217 measured sites.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{
+    --ink:#1d2330; --muted:#5c6577; --line:#e3e6ec; --bg:#f7f8fa; --accent:#e77500; --card:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{display:flex;flex-direction:column;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+  header{flex:none;padding:14px 20px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+  .wrap{max-width:590px;margin:0 auto}
+  h1{margin:0;font-size:1.45rem;letter-spacing:-.01em}
+  .sub{margin:2px 0 6px;color:var(--muted)}
+  .intro{margin:0 0 8px;max-width:78ch}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+  .chip{}
+  .chip b{font-weight:650}
+  .seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:6px 0 4px;background:#f1f3f7}
+  .seg label{cursor:pointer;margin:0}
+  .seg input{position:absolute;opacity:0;pointer-events:none}
+  .seg span{display:block;padding:6px 14px;font-size:.88rem;font-weight:600;color:#47506a;border-right:1px solid var(--line)}
+  .seg label:last-child span{border-right:0}
+  .seg input:checked + span{background:var(--ink);color:#fff}
+  .seg input:focus-visible + span{outline:2px solid var(--accent);outline-offset:-2px}
+  #mdesc{margin:4px 0 2px;max-width:92ch;font-size:.9rem}
+  #mdesc .perf{color:#343c4d}
+  details{margin-top:4px}
+  summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:.9rem}
+  details ul{margin:6px 0 2px;padding-left:20px;max-width:90ch;color:#343c4d;font-size:.9rem}
+  details li{margin:2px 0}
+  #mapwrap{position:relative;flex:1;min-height:360px}
+  #map{position:absolute;inset:0;background:#e9edf2}
+  #err{display:none;position:absolute;inset:0;z-index:2000;background:rgba(255,255,255,.96);padding:30px;font-size:1rem}
+  #err code{background:#eef1f5;padding:2px 6px;border-radius:4px}
+  .panel{background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px rgba(20,30,50,.15);padding:10px 12px;font-size:.84rem;line-height:1.35}
+  .panel h4{margin:0 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .panel label{display:flex;align-items:center;gap:7px;margin:3px 0;cursor:pointer}
+  .panel input[type=range]{width:100%;margin:2px 0 6px}
+  .panel hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+  #layers{width:208px}
+  #legend{width:270px}
+  .ramp{height:12px;border-radius:6px;margin:4px 0 2px;border:1px solid rgba(0,0,0,.15)}
+  .ticks{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted)}
+  .key{display:flex;align-items:center;gap:7px;margin-top:5px;font-size:.78rem}
+  .dot{width:10px;height:10px;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px #333;background:#999}
+  .sw{width:14px;height:10px;border-radius:2px;border:1px solid #9a4a00}
+  #hover{position:absolute;left:58px;top:12px;z-index:900;pointer-events:none;padding:5px 10px;font-size:.85rem}
+  .pp{min-width:190px}
+  .pp .big{font-size:1.7rem;font-weight:700;line-height:1.1}
+  .pp .big small{font-size:.9rem;font-weight:500;color:var(--muted)}
+  .pp .tag{display:inline-block;margin:2px 0 6px;padding:1px 9px;border-radius:999px;color:#fff;font-size:.78rem;font-weight:600}
+  .pp .row{color:#343c4d;font-size:.84rem;margin-top:2px}
+  .pp .warn{margin-top:6px;padding:5px 8px;background:#fff6e5;border:1px solid #f1d9a8;border-radius:6px;font-size:.78rem;color:#6b4a00}
+  .leaflet-popup-content{margin:12px 14px}
+  .leaflet-control-attribution{font-size:10px}
+  footer{flex:none;padding:5px 16px;font-size:.74rem;color:var(--muted);background:var(--card);border-top:1px solid var(--line)}
+  @media (max-width:700px){
+    header{padding:8px 12px 6px} h1{font-size:1.15rem} .sub{display:none} .intro{font-size:.82rem;line-height:1.4} .chips{display:none} #mapwrap{min-height:430px}
+    #legend{width:210px} #layers{width:178px} .panel{padding:8px 9px}
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Mapping and Predicting Noise Pollution in Princeton</h1>
+  <p class="sub">By Sophie Broderick.</p>
+  <p class="intro">This is a map of predicted noise levels based on 217 sites of hand measured data. Switch between the different trained models, compare them with the measured dots, and click anywhere to read the predicted level.</p>
+  <div class="seg" role="radiogroup" aria-label="Model">
+    <label><input type="radio" name="model" value="traffic" checked><span>Traffic Index</span></label>
+    <label><input type="radio" name="model" value="ridge"><span>Ridge, 47 features</span></label>
+    <label><input type="radio" name="model" value="ridge_built"><span>Ridge, no traffic features</span></label>
+  </div>
+  <div class="chips">
+    <span class="chip">Typical error <b id="c-err"></b></span>
+    <span class="chip">Princeton area, within ~600 m of collected data</span>
+  </div>
+</div></header>
+
+<div id="mapwrap">
+  <div id="map"></div>
+  <div id="hover" class="panel" hidden></div>
+  <div id="err"><h3>The map data could not be loaded</h3>
+    <p id="errmsg" style="color:#8a1f11"></p></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+  "use strict";
+  var DATA_URL = "mercer_noise_map_data.json";
+
+  /* ------------------------------------------------ colour ramp (dB -> colour) */
+  var STOPS = [[30,"#0b1d51"],[38,"#1f4e9c"],[44,"#2a8bb8"],[50,"#4fc4a8"],[55,"#b7e07a"],
+               [60,"#fde36b"],[65,"#f9923b"],[70,"#e3392f"],[76,"#8e1a6b"],[84,"#3b0b4f"]];
+  function hex2rgb(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
+  var RGB = STOPS.map(function(s){return [s[0],hex2rgb(s[1])];});
+  function ramp(db){
+    if(db<=RGB[0][0]) return RGB[0][1];
+    for(var i=1;i<RGB.length;i++){
+      if(db<=RGB[i][0]){
+        var a=RGB[i-1],b=RGB[i],t=(db-a[0])/(b[0]-a[0]);
+        return [a[1][0]+t*(b[1][0]-a[1][0]),a[1][1]+t*(b[1][1]-a[1][1]),a[1][2]+t*(b[1][2]-a[1][2])];
+      }
+    }
+    return RGB[RGB.length-1][1];
+  }
+  function css(db){var c=ramp(db);return "rgb("+Math.round(c[0])+","+Math.round(c[1])+","+Math.round(c[2])+")";}
+  function category(db){
+    if(db<40) return ["Very quiet","#2b4f9e"];
+    if(db<50) return ["Quiet","#2a8bb8"];
+    if(db<58) return ["Moderate","#5a9e3a"];
+    if(db<65) return ["Loud","#d9822b"];
+    return ["Very loud","#c4302b"];
+  }
+  var LEG_MIN=30, LEG_MAX=76;
+  var legendGradient = "linear-gradient(90deg," + STOPS.filter(function(s){return s[0]<=LEG_MAX;}).map(function(s){
+    return s[1]+" "+((s[0]-LEG_MIN)/(LEG_MAX-LEG_MIN)*100).toFixed(1)+"%";}).join(",") + ")";
+
+  /* ------------------------------------------------ load data */
+  fetch(DATA_URL).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
+    .then(init)
+    .catch(function(e){
+      document.getElementById("err").style.display="block";
+      document.getElementById("errmsg").textContent = String(e && e.message || e);
+    });
+
+  function init(D){
+    var META=D.meta, MODELS=D.models, KEYS=["traffic","ridge","ridge_built"], cur="traffic";
+    setText("s-pr", META.princeton_osm_traffic_index.skill_spatial_cv.toFixed(2));
+
+    /* ---- per-model grids (uint8, base64), decoded on first use */
+    var R_EARTH=6378137;
+    function decode(key){
+      var m=MODELS[key]; if(m._cells) return m._cells;
+      var bin=atob(m.grid.b64), cells=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++) cells[i]=bin.charCodeAt(i);
+      return (m._cells=cells);
+    }
+    function cellDb(G,cells,c,r){
+      if(c<0||r<0||c>=G.cols||r>=G.rows) return null;
+      var v=cells[r*G.cols+c]; return v===0?null:G.db_min+(v-1)*G.db_step;
+    }
+    function toMerc(ll){
+      return [R_EARTH*ll.lng*Math.PI/180, R_EARTH*Math.log(Math.tan(Math.PI/4+ll.lat*Math.PI/360))];
+    }
+    /* bilinear prediction of model `key` at a lat/lng; null where the model has no prediction */
+    function predictAt(ll,key){
+      key=key||cur; var G=MODELS[key].grid, cells=decode(key), MB=G.merc_bounds, CELL=G.cell_m;
+      var m=toMerc(ll), fc=(m[0]-MB[0])/CELL-0.5, fr=(MB[3]-m[1])/CELL-0.5;
+      var c0=Math.floor(fc), r0=Math.floor(fr), tx=fc-c0, ty=fr-r0;
+      var cs=[[c0,r0,(1-tx)*(1-ty)],[c0+1,r0,tx*(1-ty)],[c0,r0+1,(1-tx)*ty],[c0+1,r0+1,tx*ty]];
+      var sum=0,wsum=0;
+      for(var k=0;k<4;k++){var d=cellDb(G,cells,cs[k][0],cs[k][1]); if(d!==null){sum+=d*cs[k][2];wsum+=cs[k][2];}}
+      return wsum>0.2 ? sum/wsum : null;
+    }
+    function boundsOf(key){var b=MODELS[key].grid.lonlat_bounds; return L.latLngBounds([b[1],b[0]],[b[3],b[2]]);}
+    function imageUrl(key){
+      var m=MODELS[key]; if(m._url) return m._url;
+      var G=m.grid, cells=decode(key), cv=document.createElement("canvas"); cv.width=G.cols; cv.height=G.rows;
+      var ctx=cv.getContext("2d"), img=ctx.createImageData(G.cols,G.rows);
+      for(var p=0;p<cells.length;p++){
+        var v=cells[p]; if(v===0) continue;
+        var c=ramp(G.db_min+(v-1)*G.db_step), o=p*4;
+        img.data[o]=c[0]; img.data[o+1]=c[1]; img.data[o+2]=c[2]; img.data[o+3]=255;
+      }
+      ctx.putImageData(img,0,0); return (m._url=cv.toDataURL("image/png"));
+    }
+
+    /* ---- map and panes */
+    var areaBounds=boundsOf("traffic");
+    var map=L.map("map",{minZoom:13,maxZoom:19,zoomControl:true,preferCanvas:true,
+                         maxBounds:areaBounds.pad(0.5)}).fitBounds(areaBounds);
+    [["heat",250],["bldg",300],["labels",350],["outline",400],["sites",450]].forEach(function(p){
+      var pane=map.createPane(p[0]); pane.style.zIndex=p[1]; if(p[0]==="labels"||p[0]==="heat") pane.style.pointerEvents="none";
+    });
+
+    var ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/";
+    L.tileLayer(ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      {maxZoom:19,attribution:"Imagery &copy; Esri, Maxar, Earthstar Geographics"}).addTo(map);
+    /* road and place names over the satellite image (Esri reference layers, no key needed) */
+    var labels=L.layerGroup([
+      L.tileLayer(ESRI+"Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,pane:"labels"}),
+      L.tileLayer(ESRI+"Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,pane:"labels"})
+    ]).addTo(map);
+
+    /* ---- heatmap image (swapped when the model changes) */
+    var heat=L.imageOverlay(imageUrl(cur),boundsOf(cur),{opacity:0.72,pane:"heat",interactive:false}).addTo(map);
+
+    /* ---- measured sites */
+    var sites=L.layerGroup();
+    D.sites.forEach(function(s){
+      var m=L.circleMarker([s[1],s[0]],{pane:"sites",radius:4.5,weight:1.5,color:"#ffffff",fillColor:css(s[2]),fillOpacity:1});
+      m.bindPopup(function(){
+        var cat=category(s[2]), pv=s[3+KEYS.indexOf(cur)], diff=pv-s[2];
+        return '<div class="pp"><div class="big">'+s[2].toFixed(1)+' <small>dB measured</small></div>'+
+          '<span class="tag" style="background:'+cat[1]+'">'+cat[0]+'</span>'+
+          '<div class="row">'+MODELS[cur].label+' predicted <b>'+pv.toFixed(1)+' dB</b> ('+(diff>=0?"+":"")+diff.toFixed(1)+' dB)</div>'+
+          '<div class="row" style="color:#5c6577;font-size:.76rem">Predicted with this site’s neighbourhood held out of the fitting.</div></div>';
+      });
+      m.addTo(sites);
+    });
+    sites.addTo(map);
+    function sizeDots(){
+      var z=map.getZoom(), r=z<=11?2.5:z<=13?3.5:z<=15?4.5:5.5;
+      sites.eachLayer(function(m){m.setRadius(r);});
+    }
+    map.on("zoomend",sizeDots); sizeDots();
+
+    /* ---- buildings (drawn once zoomed in; University buildings highlighted) */
+    var KIND={u:{t:"University building",fill:"#e77500",fo:.85,stroke:"#8a4300",w:1},
+              d:{t:"Dormitory",fill:"#f3a24a",fo:.85,stroke:"#8a4300",w:1},
+              c:{t:"Building on the campus footprint",fill:"#f4c58b",fo:.8,stroke:"#a8641a",w:.8},
+              o:{t:"Building",fill:"#ffffff",fo:.3,stroke:"#7b8494",w:.6}};
+    var bRenderer=L.canvas({pane:"bldg",padding:0.3});
+    var blds=L.layerGroup(), builtOnce=false;
+    function buildBuildings(){
+      if(builtOnce) return; builtOnce=true;
+      D.buildings.forEach(function(b){
+        var k=KIND[b[0]], f=b[2], ring=[];
+        for(var i=0;i<f.length;i+=2) ring.push([f[i+1],f[i]]);
+        var poly=L.polygon(ring,{renderer:bRenderer,color:k.stroke,weight:k.w,fillColor:k.fill,fillOpacity:k.fo,bubblingMouseEvents:true});
+        var tip=k.t+(b[1]?" – "+b[1].replace(/_/g," "):"");
+        poly.bindTooltip(tip,{sticky:true,direction:"top",opacity:.95});
+        poly.addTo(blds);
+      });
+    }
+    var BLD_ZOOM=15, showBlds=true;
+    function syncBuildings(){
+      var want=showBlds && map.getZoom()>=BLD_ZOOM;
+      if(want){ buildBuildings(); if(!map.hasLayer(blds)) map.addLayer(blds); }
+      else if(map.hasLayer(blds)) map.removeLayer(blds);
+    }
+    map.on("zoomend",syncBuildings); syncBuildings();
+
+    /* ---- nearest measured site (metres, small-angle approximation) */
+    function nearestSite(ll){
+      var best=1e12, kx=111320*Math.cos(ll.lat*Math.PI/180), ky=110574;
+      for(var i=0;i<D.sites.length;i++){
+        var dx=(D.sites[i][0]-ll.lng)*kx, dy=(D.sites[i][1]-ll.lat)*ky, d=dx*dx+dy*dy;
+        if(d<best) best=d;
+      }
+      return Math.sqrt(best);
+    }
+    function fmtDist(m){return m<1000? Math.round(m/10)*10+" m" : (m/1000).toFixed(1)+" km";}
+
+    /* ---- click: popup with the predicted level */
+    map.on("click",function(e){
+      var db=predictAt(e.latlng), mod=MODELS[cur], P=mod.perf;
+      if(db===null){
+        var msg = "No prediction here. The models cover the area within about 600 m of the measured sites.";
+        L.popup({maxWidth:280}).setLatLng(e.latlng).setContent('<div class="pp"><div class="row">'+msg+'</div></div>').openOn(map); return;
+      }
+      var cat=category(db), dist=nearestSite(e.latlng), vr=META.valid_range_db, warn=[];
+      if(dist>1500) warn.push("Far from any measured site: an extrapolation of the model.");
+      else if(dist>350) warn.push("Outside the surveyed Princeton area, so less certain.");
+      if(db<vr[0]) warn.push("Below the quietest place measured ("+vr[0].toFixed(1)+" dB): read as very quiet.");
+      if(db>vr[1]) warn.push("Above the loudest place measured ("+vr[1].toFixed(1)+" dB).");
+      var html='<div class="pp"><div class="big">'+db.toFixed(0)+' <small>dB predicted</small></div>'+
+        '<span class="tag" style="background:'+cat[1]+'">'+cat[0]+'</span>'+
+        '<div class="row">'+mod.label+' \u00b7 typical error \u00b1'+P.typical_error_db.toFixed(1)+' dB</div>'+
+        '<div class="row">Nearest measured site: '+fmtDist(dist)+'</div>'+
+        '<div class="row" style="color:#5c6577;font-size:.76rem">'+e.latlng.lat.toFixed(4)+', '+e.latlng.lng.toFixed(4)+'</div>'+
+        warn.map(function(w){return '<div class="warn">'+w+'</div>';}).join("")+'</div>';
+      L.popup({maxWidth:280}).setLatLng(e.latlng).setContent(html).openOn(map);
+    });
+
+    /* ---- live readout under the cursor */
+    var hover=document.getElementById("hover"), pending=null;
+    map.on("mousemove",function(e){
+      pending=e.latlng;
+      if(map._hoverRaf) return;
+      map._hoverRaf=requestAnimationFrame(function(){
+        map._hoverRaf=null; var db=predictAt(pending);
+        if(db===null){hover.hidden=true;return;}
+        hover.hidden=false; hover.innerHTML='<b style="color:'+css(db)+';text-shadow:0 0 1px #000">●</b> '+db.toFixed(0)+' dB';
+      });
+    });
+    map.on("mouseout",function(){hover.hidden=true;});
+
+    /* ---- controls: layers panel */
+    var Layers=L.Control.extend({options:{position:"topright"},onAdd:function(){
+      var d=L.DomUtil.create("div","panel"); d.id="layers";
+      d.innerHTML=
+        '<h4>Layers</h4>'+
+        '<label><input type="checkbox" id="l-heat" checked> Predicted noise</label>'+
+        '<input type="range" id="l-op" min="0" max="100" value="72" aria-label="Heatmap opacity">'+
+        '<label><input type="checkbox" id="l-sites" checked> Measured sites</label>'+
+        '<label><input type="checkbox" id="l-bld" checked> Buildings (zoom in)</label>'+
+        '<label><input type="checkbox" id="l-lab" checked> Road and place names</label>';
+      L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d;}});
+    new Layers().addTo(map);
+    on("l-heat","change",function(){ this.checked? heat.addTo(map):map.removeLayer(heat); });
+    on("l-op","input",function(){ heat.setOpacity(this.value/100); });
+    on("l-sites","change",function(){ this.checked? sites.addTo(map):map.removeLayer(sites); });
+    on("l-bld","change",function(){ showBlds=this.checked; syncBuildings(); });
+    on("l-lab","change",function(){ this.checked? labels.addTo(map):map.removeLayer(labels); });
+
+    /* ---- legend */
+    var Legend=L.Control.extend({options:{position:"bottomleft"},onAdd:function(){
+      var d=L.DomUtil.create("div","panel"); d.id="legend";
+      d.innerHTML='<h4>Predicted noise level (dB)</h4><div class="ramp" style="background:'+legendGradient+'"></div>'+
+        '<div class="ticks"><span>30</span><span>40</span><span>50</span><span>60</span><span>70</span><span>76+</span></div>'+
+        '<div class="ticks" style="margin-top:-1px"><span>very quiet</span><span>moderate</span><span>very loud</span></div>'+
+        '<div class="key"><span class="dot"></span> Measured site, same colour scale</div>'+
+        '<div class="key"><span class="sw" style="background:#e77500"></span> Princeton University buildings</div>';
+      L.DomEvent.disableClickPropagation(d); return d;}});
+    new Legend().addTo(map);
+
+    /* ---- model switcher */
+    function describe(key){
+      var m=MODELS[key], P=m.perf, desc, perf;
+      if(key==="traffic"){
+        desc="One number, a <b>Traffic Index</b>, adds up the traffic on every nearby road and fades it with distance.";
+        perf='On neighbourhoods held out of the fitting it explained about <b>'+Math.round(P.skill_spatial_cv*100)+'%</b> of the variation in noise and cut the typical error from '+
+          P.baseline_error_db.toFixed(1)+' to <b>'+P.typical_error_db.toFixed(1)+' dB</b>. For something as unpredictable as street noise, that is a strong result.';
+      } else {
+        desc=(key==="ridge"
+          ? "A <b>Ridge regression</b> learns from 47 features around each site: roads, traffic, buildings, parking, green space, trees, water and rail."
+          : "The same <b>Ridge regression</b> using the 45 map-shape features only (no traffic counts).")+"";
+        perf='On random splits it scores R\u00b2 '+P.skill_random.toFixed(2)+', but on neighbourhoods held out of the fitting it scores '+P.skill_spatial_cv.toFixed(2)+
+          ' (range '+P.skill_spatial_range[0].toFixed(2)+' to '+P.skill_spatial_range[1].toFixed(2)+' across layouts; typical error '+P.typical_error_db.toFixed(1)+' dB vs '+
+          P.baseline_error_db.toFixed(1)+' dB for the average). Random splits flatter it because neighbouring sites share surroundings; the Traffic Index transfers better.';
+      }
+      setText("c-model",m.label); setText("c-err","\u00b1"+P.typical_error_db.toFixed(1)+" dB");
+    }
+    function setModel(key){
+      cur=key; describe(key);
+      heat.setUrl(imageUrl(key)); heat.setBounds(boundsOf(key));
+      map.closePopup();
+      map.flyToBounds(areaBounds,{duration:.8});
+    }
+    document.querySelectorAll('input[name=model]').forEach(function(r){
+      r.addEventListener("change",function(){ if(this.checked) setModel(this.value); });
+    });
+    describe(cur);
+
+    /* helpers */
+    function on(id,ev,fn){document.getElementById(id).addEventListener(ev,fn);}
+    window.__noiseMap={map:map,predictAt:predictAt,setModel:function(k){document.querySelector('input[name=model][value='+k+']').click();}};   // handy for debugging in the console
+  }
+  function setText(id,t){var n=document.getElementById(id); if(n) n.textContent=t;}
+})();
+</script>
+</body>
+</html>

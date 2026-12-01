@@ -1,0 +1,16 @@
+source,layer,records_in_study_area,role
+OpenStreetMap,roads,1415,environmental features
+OpenStreetMap,buildings,4531,environmental features
+OpenStreetMap,parking,98,environmental features
+OpenStreetMap,green,342,environmental features
+OpenStreetMap,trees,259,environmental features
+OpenStreetMap,railways,5,environmental features
+OpenStreetMap,water,21,environmental features
+OpenStreetMap,landuse,188,land-use context (shares captured via green layer)
+NJDOT AADT counts,count stations,25,traffic volume on nearby roads
+NJDOT functional class,road segments,208,default traffic volume by road class
+DVRPC counts,Princeton volume counts,310,traffic volume by street name
+Mercer County boundary,polygon,1,context; frame for the county-wide extension
+OpenStreetMap,road attribute coverage,512,roads with a lanes tag
+OpenStreetMap,road attribute coverage,532,roads with a maxspeed tag
+OpenStreetMap,road attribute coverage,1415,roads total
