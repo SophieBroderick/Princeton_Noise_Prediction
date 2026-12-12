@@ -18,7 +18,7 @@ differ by 3–4 dB, which caps what *any* model can reach at roughly R² 0.7–0
 |---|---|---|---|
 | Predict the average | 0.00 | 0.00 | 7.7 dB |
 | **Traffic Index (1 feature)** | **0.45** | **0.45** (0.43–0.49 across all layouts) | **5.7 dB** |
-| Ridge, 47 features (the proposal's model) | 0.67 | 0.03 (−0.10 to 0.33 across layouts) | 7.5 dB |
+| Ridge, 47 features | 0.67 | 0.03 (−0.10 to 0.33 across layouts) | 7.5 dB |
 | Ridge, 45 built-environment features, no traffic | 0.66 | 0.22 (−0.04 to 0.41 across layouts) | 6.8 dB |
 
 "Skill" is an out-of-sample R² measured against simply predicting the average level (0 = no better than the average, 1 = perfect).
@@ -28,14 +28,14 @@ differ by 3–4 dB, which caps what *any* model can reach at roughly R² 0.7–0
 What the comparison shows:
 
 1. **The Traffic Index is robust.** About 0.45 under every splitting scheme (95% interval on the primary spatial test 0.15–0.63; label-shuffle test p ≈ 0.005).
-2. **The two-way validation design from the proposal did its job.** The 47-feature Ridge looks excellent on a random split (0.67) because a random test site almost always has a training site a few metres away. On genuinely unseen regions it falls to between −0.10 and 0.33 depending on where the region borders fall.
+2. **The two-way validation design did its job.** The 47-feature Ridge looks excellent on a random split (0.67) because a random test site almost always has a training site a few metres away. On genuinely unseen regions it falls to between −0.10 and 0.33 depending on where the region borders fall.
 3. **Traffic and roads are the signal that transfers.** Ridge on traffic features alone scores 0.32 and on road features 0.24; buildings, parking, green space and water/rail do not yet transfer at this sample size.
 
 ---
 
 ## Contents
 
-- [How this maps to the project proposal](#how-this-maps-to-the-project-proposal)
+- [Table of Contents](#table-of-contents)
 - [Quick start](#quick-start)
 - [Repository layout](#repository-layout)
 - [Data](#data)
@@ -45,9 +45,9 @@ What the comparison shows:
 - [Limitations and next steps](#limitations-and-next-steps)
 - [Reproducibility](#reproducibility)
 
-## How this maps to the project proposal
+## Table of Contents
 
-| Proposal item | Where it lives |
+| Each step | Where it lives |
 |---|---|
 | Combine hand-collected noise data with environmental data: roads, parking, buildings, trees, green space, land use | `src/princeton_noise/features.py` builds 47 features from OpenStreetMap plus traffic data; feature dictionary in [`docs/FEATURES.md`](docs/FEATURES.md) |
 | Investigate whether OpenStreetMap, supplemented by Mercer County / NJ data, is the best fit | `scripts/00_audit_data.py` → `results/data_audit.csv`; discussion in [`docs/DATA.md`](docs/DATA.md) |
@@ -88,7 +88,7 @@ princeton-noise-prediction/
 ├── run_all.py                  one command, whole pipeline
 ├── requirements.txt, pyproject.toml
 ├── data/
-│   ├── Princeton_Noise_Data.json       your 217 measurements (the only file outside external_data/)
+│   ├── Princeton_Noise_Data.json       my hand collected 217 measurements (the only file outside external_data/)
 │   └── external_data/                  every dataset used for features
 │       ├── osm_princeton.gpkg                  OpenStreetMap: roads, buildings, parking, green, trees, railways, water, land use
 │       ├── njdot_traffic_counts_aadt_mercer.csv   NJDOT count stations (vehicles/day) with coordinates
@@ -165,7 +165,7 @@ All figures exist as PNG (`figures/png`) and editable SVG (`figures/svg`); each 
 
 **Fig 8.** Skill region by region. Strong in regions 0, 1, 2, 4 and 5 (0.44–0.79), moderate in region 3, below the average-guess in the two smallest campus-edge regions (6 and 7).
 
-### Random vs. geographic validation (the proposal's central comparison)
+### Random vs. geographic validation
 
 ![](figures/png/fig07_predicted_vs_measured.png)
 
