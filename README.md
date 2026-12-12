@@ -57,7 +57,7 @@ What the comparison shows:
 | Compare random vs. geographic hold-out | Figure 6 and the results table above |
 | Key question: does the built environment explain noise variation? | Results below: yes for traffic and roads, with a clear ceiling; the other groups need more data |
 | Stretch goal: predict beyond measured places | `scripts/04_predict_surface.py` predicts across the surveyed area (Figure 18); county-wide steps in [Next steps](#limitations-and-next-steps) |
-| Also requested: a one-feature Traffic-Index model | `traffic.TrafficIndex` and `models.traffic_index` |
+| A one-feature Traffic-Index model | `traffic.TrafficIndex` and `models.traffic_index` |
 
 ## Quick start
 
